@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Broker Voyage Calculator</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#182230;--muted:#687588;--line:#e4e9f0;--blue:#2457d6;--blue2:#eaf0ff;--green:#087f5b;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:#14233b;color:white;padding:22px max(20px,calc((100vw - 1180px)/2));}
+header h1{margin:0;font-size:23px}header p{margin:5px 0 0;color:#c4d0e1;font-size:13px}
+main{max-width:1180px;margin:22px auto;padding:0 18px 48px}.topbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:16px}
+.tabs{display:flex;gap:7px}.tab,button{border:1px solid var(--line);background:white;border-radius:9px;padding:9px 13px;cursor:pointer;color:var(--ink);font-weight:600}.tab.active{background:var(--blue);border-color:var(--blue);color:white}
+button.primary{background:var(--blue);border-color:var(--blue);color:white}button.danger{color:var(--red)}button.small{padding:6px 9px;font-size:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:15px;box-shadow:0 2px 8px #14233b08}
+.panel h2{font-size:17px;margin:0 0 14px}.panel h3{font-size:14px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.field label{display:block;color:var(--muted);font-size:12px;font-weight:650;margin-bottom:5px}
+input,select{width:100%;border:1px solid #d6deea;border-radius:8px;padding:10px;background:#fff;color:var(--ink);font:inherit;min-width:0}
+input:focus,select:focus{outline:2px solid #c8d6ff;border-color:var(--blue)}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.metric{background:#f7f9fc;border:1px solid var(--line);border-radius:11px;padding:13px}.metric span{display:block;color:var(--muted);font-size:12px}.metric strong{display:block;font-size:23px;margin-top:3px;letter-spacing:-.4px}.metric.primaryMetric{background:var(--blue2);border-color:#d7e2ff}.metric.primaryMetric strong{color:var(--blue)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:650;background:#fafbfd}
+.note{padding:11px 13px;background:#fff8e8;border:1px solid #f5dfad;border-radius:9px;color:#76520b;font-size:12px;margin-top:12px}
+.hidden{display:none!important}.sectionHead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.sectionHead h2{margin:0}
+.shiplist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.ship{border:1px solid var(--line);border-radius:11px;padding:13px}.ship strong{font-size:15px}.ship .sub{color:var(--muted);font-size:12px;margin:4px 0 10px}.ship .spec{font-size:12px;color:#465366;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.actions{display:flex;gap:7px;flex-wrap:wrap}.priceStatus{font-size:12px;color:var(--muted);margin-top:6px}.priceStatus.ok{color:var(--green)}.priceStatus.err{color:var(--red)}.pill{font-size:11px;background:#eef2f7;border-radius:20px;padding:3px 8px;color:#526174}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics{grid-template-columns:repeat(2,1fr)}.shiplist{grid-template-columns:1fr}main{margin-top:14px}.metric strong{font-size:19px}}
+@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.panel{padding:13px}.metrics{gap:7px}}
+</style>
+</head>
+<body>
+<header><h1>⚓ Broker Voyage Calculator</h1><p>Dry Bulk · Voyage Cost · Freight/MT · Vessel Comparison</p></header>
+<main>
+<div class="topbar">
+ <div class="tabs"><button class="tab active" data-tab="calc">Voyage Calculator</button><button class="tab" data-tab="fleet">Vessel Database</button></div>
+ <div class="actions"><button id="exportBtn">匯出資料</button><button id="importBtn">匯入資料</button><input id="importFile" type="file" accept="application/json" class="hidden"></div>
+</div>
+<section id="calcView">
+<div class="panel">
+ <h2>1. Voyage Inputs</h2>
+ <div class="grid">
+  <div class="field"><label>Vessel Profile</label><select id="shipSelect"></select></div>
+  <div class="field"><label>Cargo Quantity (MT)</label><input id="cargo" type="number" min="1" value="50000"></div>
+  <div class="field"><label>LSMF-180 Price (USD/MT)</label><input id="lsmfPrice" type="number" min="0" value="400"></div><div class="field"><label>MGO Price (USD/MT)</label><input id="mgoPrice" type="number" min="0" value="700"></div>
+  <div class="field"><label>CPC Price Delivery Port</label><select id="bunkerPort"><option value="Kaohsiung">Kaohsiung</option><option value="Taichung">Taichung</option><option value="Keelung">Keelung</option><option value="Hualien, Suao">Hualien / Suao</option></select></div>
+  <div class="field"><label>Target Hire / TCE (USD/day)</label><input id="hire" type="number" min="0" value="13000"></div>
+  <div class="field"><label>Laden Sea Days</label><input id="ladenDays" type="number" min="0" step=".1" value="15"></div>
+  <div class="field"><label>Ballast Sea Days</label><input id="ballastDays" type="number" min="0" step=".1" value="10"></div>
+  <div class="field"><label>Port Working Days</label><input id="workDays" type="number" min="0" step=".1" value="5"></div>
+  <div class="field"><label>Port Idle Days</label><input id="idleDays" type="number" min="0" step=".1" value="3"></div>
+  <div class="field"><label>Loading Port Expenses (USD)</label><input id="loadingPortCost" type="number" min="0" value="25000"></div>
+  <div class="field"><label>Discharging Port Expenses (USD)</label><input id="dischargingPortCost" type="number" min="0" value="25000"></div>
+  <div class="field"><label>Canal / Other Costs (USD)</label><input id="otherCost" type="number" min="0" value="0"></div>
+  <div class="field"><label>Freight Commission (%)</label><input id="commission" type="number" min="0" max="99" step=".1" value="2.5"></div>
+  <div class="field"><label>Other voyage costs (USD)</label><input id="extraCost" type="number" min="0" value="0"></div>
+ </div>
+ <div class="hint" id="profileHint"></div>
+ <div class="row" style="margin-top:14px"><button class="primary" id="calculateBtn">Calculate Voyage</button><button id="resetBtn">Reset Example</button><button id="fetchBunkerBtn">Fetch Latest CPC Bunker Prices</button><a href="https://vipmbr.cpc.com.tw/mbwebs/showlistprice_d1520_en.aspx" target="_blank" rel="noopener">Open CPC Official Price Table</a></div><div id="bunkerStatus" class="priceStatus">Bunker prices are manual until updated.</div>
+</div>
+<div class="panel">
+ <h2>2. Estimate Result</h2>
+ <div class="metrics">
+  <div class="metric primaryMetric"><span>Required Freight (USD/MT)</span><strong id="freight">$—</strong></div>
+  <div class="metric"><span>Total Voyage Cost (USD)</span><strong id="total">$—</strong></div>
+  <div class="metric"><span>Total Voyage Days</span><strong id="days">—</strong></div>
+  <div class="metric"><span>Bunker Consumption (MT)</span><strong id="fuel">—</strong></div>
+ </div>
+ <div style="overflow:auto;margin-top:15px"><table><tbody id="breakdown"></tbody></table></div>
+ <div class="note">計算口徑：Hire/TCE × 全航次天數 + 燃油成本 + 裝港費 + 卸港費 + Canal/Other + Extra，再以佣金率 gross-up，除以 Cargo MT 得出 Required Freight。這是估算模型，不是市場報價；若你的商務算法不同，請調整成本項目或佣金設定。</div>
+</div>
+<div class="panel">
+ <div class="sectionHead"><h2>3. Hire / TCE Sensitivity (Selected Vessel)</h2><button class="primary" id="compareBtn">Update Hire Comparison</button></div>
+ <div style="overflow:auto"><table><thead><tr><th>Hire / TCE (USD/day)</th><th>Required Freight (USD/MT)</th><th>Δ vs Current Hire (USD/MT)</th><th>Total Voyage Revenue (USD)</th></tr></thead><tbody id="compareBody"></tbody></table></div>
+ <div class="hint">固定目前選定船舶、油耗、航行天數、油價、港口費及貨量，只改變 Daily Hire。Δ Freight 為相較上方目前 Hire 欄位的每噸運價差。佣金會納入計算。</div>
+</div>
+</section>
+<section id="fleetView" class="hidden">
+<div class="panel">
+ <div class="sectionHead"><h2>Vessel Database</h2><button class="primary" id="addShip">＋ Add Vessel</button></div>
+ <div class="note">以下內建數值僅為示範用的典型估算假設，不代表任何特定船舶或現行市場平均。請依你們常合作船東的 noon report / fixture data 更新。船舶資料已內建於網站；每位使用者的新增、修改及刪除只儲存在自己的瀏覽器，不會影響其他同事。</div>
+ <div id="shipList" class="shiplist" style="margin-top:14px"></div>
+</div>
+</section>
+</main>
+<script>
+const defaults=[
+{id:1,name:"Handysize  bhp / 28K",dwt:28000,capacity:27000,laden:18,ballast:17,work:3,idle:2,speed:12.5},
+{id:2,name:"Handymax / 38K",dwt:38000,capacity:36000,laden:20,ballast:19,work:4,idle:2.5,speed:12.5},
+{id:3,name:"Supramax / 58K",dwt:58000,capacity:55000,laden:28,ballast:26,work:5,idle:3,speed:12.5},
+{id:4,name:"Ultramax / 64K",dwt:64000,capacity:61000,laden:29,ballast:27,work:5, idle:3,speed:12.5},
+{id:5,name:"Panamax / 75K",dwt:75000,capacity:73000,laden:30,ballast:28,work:5.5,idle:3,speed:12},
+{id:6,name:"Kamsarmax / 82K",dwt:82000,capacity:80000,laden:32,ballast:30,work:6,idle:3,speed:12},
+{id:7,name:"Capesize / 180K",dwt:180000,capacity:175000,laden:48,ballast:45,work:7,idle:4,speed:12}
+];
+function migrateShips(data){
+ if(!Array.isArray(data)) throw new Error("Vessel database must be an array");
+ return data.map((raw,i)=>{
+  const s={...raw};
+  const groups=[["laden","ladenLSMF","ladenMGO"],["ballast","ballastLSMF","ballastMGO"],["work","workLSMF","workMGO"],["idle","idleLSMF","idleMGO"]];
+  for(const [legacy,lsmf,mgo] of groups){
+   if(!Number.isFinite(Number(s[lsmf]))) s[lsmf]=Number(s[legacy])||0;
+   if(!Number.isFinite(Number(s[mgo]))) s[mgo]=0;
+   s[lsmf]=Number(s[lsmf]); s[mgo]=Number(s[mgo]);
+  }
+  for(const k of ["dwt","capacity","speed"]) s[k]=Number(s[k])||0;
+  s.id=Number(s.id)||Date.now()+i; s.name=String(s.name||`Vessel ${i+1}`);
+  return s;
+ });
+}
+const BUILT_IN_SHIPS = [{"id":1,"name":"Handysize / 24K Geared ","dwt":24377,"capacity":22000,"laden":18,"ballast":17,"work":3,"idle":2,"speed":12.5,"ladenLSMF":16.3,"ladenMGO":0.1,"ballastLSMF":16,"ballastMGO":0.1,"workLSMF":4.1,"workMGO":0.1,"idleLSMF":2.9,"idleMGO":0.1},{"id":2,"name":"Handymax / 38K","dwt":38000,"capacity":36000,"laden":20,"ballast":19,"work":4,"idle":2.5,"speed":12.5,"ladenLSMF":20.0,"ladenMGO":0,"ballastLSMF":19.0,"ballastMGO":0,"workLSMF":4.0,"workMGO":0,"idleLSMF":2.5,"idleMGO":0},{"id":3,"name":"Supramax / 58K","dwt":58000,"capacity":55000,"laden":28,"ballast":26,"work":5,"idle":3,"speed":12.5,"ladenLSMF":28.0,"ladenMGO":0,"ballastLSMF":26.0,"ballastMGO":0,"workLSMF":5.0,"workMGO":0,"idleLSMF":3.0,"idleMGO":0},{"id":4,"name":"Ultramax / 64K","dwt":64000,"capacity":61000,"laden":29,"ballast":27,"work":5,"idle":3,"speed":12.5,"ladenLSMF":29.0,"ladenMGO":0,"ballastLSMF":27.0,"ballastMGO":0,"workLSMF":5.0,"workMGO":0,"idleLSMF":3.0,"idleMGO":0},{"id":5,"name":"Panamax / 75K","dwt":75000,"capacity":73000,"laden":30,"ballast":28,"work":5.5,"idle":3,"speed":12,"ladenLSMF":30.0,"ladenMGO":0,"ballastLSMF":28.0,"ballastMGO":0,"workLSMF":5.5,"workMGO":0,"idleLSMF":3.0,"idleMGO":0},{"id":6,"name":"Kamsarmax / 82K","dwt":82000,"capacity":80000,"laden":32,"ballast":30,"work":6,"idle":3,"speed":12,"ladenLSMF":32.0,"ladenMGO":0,"ballastLSMF":30.0,"ballastMGO":0,"workLSMF":6.0,"workMGO":0,"idleLSMF":3.0,"idleMGO":0},{"id":7,"name":"Capesize / 180K","dwt":180000,"capacity":175000,"laden":48,"ballast":45,"work":7,"idle":4,"speed":12,"ladenLSMF":48.0,"ladenMGO":0,"ballastLSMF":45.0,"ballastMGO":0,"workLSMF":7.0,"workMGO":0,"idleLSMF":4.0,"idleMGO":0},{"id":1795079607163,"name":"14K Gearless ","dwt":14700,"capacity":13500,"ladenLSMF":8.5,"ladenMGO":0.7,"ballastLSMF":8.5,"ballastMGO":0.7,"workLSMF":0,"workMGO":0.7,"idleLSMF":0,"idleMGO":0.5,"speed":10},{"id":1795485610133,"name":"8K Geared ","dwt":8572,"capacity":8000,"ladenLSMF":11,"ladenMGO":1,"ballastLSMF":11,"ballastMGO":1,"workLSMF":0,"workMGO":2,"idleLSMF":0,"idleMGO":1,"speed":10.5},{"id":1795487600978,"name":"6K Gearless","dwt":6600,"capacity":6200,"ladenLSMF":7,"ladenMGO":0.5,"ballastLSMF":7,"ballastMGO":0.5,"workLSMF":0,"workMGO":0,"idleLSMF":0,"idleMGO":1.2,"speed":10}];
+let ships=(()=>{try{const saved=JSON.parse(localStorage.getItem("brokerShips")||"null");return Array.isArray(saved)?migrateShips(saved):migrateShips(BUILT_IN_SHIPS);}catch{return migrateShips(BUILT_IN_SHIPS);}})();
+let editing=null;
+const $=id=>document.getElementById(id), num=id=>Math.max(0,Number($(id).value)||0), money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(n), dec=n=>Number(n).toLocaleString("en-US",{maximumFractionDigits:1});
+function save(){localStorage.setItem("brokerShips",JSON.stringify(ships))}
+function selected(){return ships.find(s=>s.id===Number($("shipSelect").value))||ships[0]}
+function fuelFor(s){
+ const seaL=num("ladenDays")*s.ladenLSMF+num("ballastDays")*s.ballastLSMF;
+ const seaM=num("ladenDays")*s.ladenMGO+num("ballastDays")*s.ballastMGO;
+ const portL=num("workDays")*s.workLSMF+num("idleDays")*s.idleLSMF;
+ const portM=num("workDays")*s.workMGO+num("idleDays")*s.idleMGO;
+ return {lsmf:seaL+portL,mgo:seaM+portM};
+}
+function calc(s, hireOverride=null){
+ const cargo=num("cargo"), days=num("ladenDays")+num("ballastDays")+num("workDays")+num("idleDays");
+ const fuels=fuelFor(s),fuel=fuels.lsmf+fuels.mgo;
+ const fuelCost=fuels.lsmf*num("lsmfPrice")+fuels.mgo*num("mgoPrice"), hireCost=days*(hireOverride===null?num("hire"):hireOverride);
+ const loadingPort=num("loadingPortCost"),dischargingPort=num("dischargingPortCost"),port=loadingPort+dischargingPort,other=num("otherCost"),extra=num("extraCost"),base=hireCost+fuelCost+port+other+extra;
+ const comm=Math.min(99,num("commission"))/100, gross=base/(1-comm);
+ return {cargo,days,fuel,fuels,fuelCost,hireCost,loadingPort,dischargingPort,port,other,extra,base,gross,freight:cargo?gross/cargo:0,commission:gross-base};
+}
+function renderSelect(){let old=$("shipSelect").value;$("shipSelect").innerHTML=ships.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");if(ships.some(s=>String(s.id)===old))$("shipSelect").value=old;renderHint()}
+function renderHint(){let s=selected();$("profileHint").textContent=s?`Profile: DWT ${s.dwt.toLocaleString()} MT · Cargo ${s.capacity.toLocaleString()} MT · Laden ${s.ladenLSMF} LSMF + ${s.ladenMGO} MGO · Ballast ${s.ballastLSMF} LSMF + ${s.ballastMGO} MGO MT/day`:""}
+function calculate(){
+ const s=selected();if(!s)return;let r=calc(s);
+ $("freight").textContent=r.cargo?r.freight.toFixed(2):"—";$("total").textContent=money(r.gross);$("days").textContent=dec(r.days);$("fuel").textContent=dec(r.fuel);
+ const rows=[["Hire cost",r.hireCost],["LSMF-180 consumption (MT)",r.fuels.lsmf],["MGO consumption (MT)",r.fuels.mgo],["LSMF-180 bunker cost",r.fuels.lsmf*num("lsmfPrice")],["MGO bunker cost",r.fuels.mgo*num("mgoPrice")],["Total bunker cost",r.fuelCost],["Loading port expenses",r.loadingPort],["Discharging port expenses",r.dischargingPort],["Total port expenses",r.port],["Canal / other costs",r.other],["Extra voyage costs",r.extra],["Subtotal before commission",r.base],["Commission gross-up",r.commission],["Total required freight revenue",r.gross]];
+ $("breakdown").innerHTML=rows.map(x=>`<tr><td>${x[0]}</td><td>${money(x[1])}</td></tr>`).join("");
+ compare();
+}
+function compare(){const s=selected();if(!s)return;const baseHire=num("hire"),rates=[11000,12000,13000,14000,15000],body=$("compareBody"),baseFreight=calc(s,baseHire).freight;body.innerHTML=rates.map(rate=>{const r=calc(s,rate),delta=r.freight-baseFreight;return `<tr${rate===baseHire?' style="background:#eaf0ff;font-weight:700"':''}><td>${money(rate)}</td><td><b>${r.cargo?r.freight.toFixed(2):"—"}</b></td><td>${delta>=0?"+":""}${delta.toFixed(2)}</td><td>${money(r.gross)}</td></tr>`}).join("")}
+function esc(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderFleet(){$("shipList").innerHTML=ships.map(s=>`<div class="ship"><div class="sectionHead"><strong>${esc(s.name)}</strong><span class="pill">${s.dwt.toLocaleString()} DWT</span></div><div class="sub">Cargo intake ${s.capacity.toLocaleString()} MT · Speed ${s.speed} kn</div><div class="spec"><span>Laden: ${s.ladenLSMF} + ${s.ladenMGO} MT/day</span><span>Ballast: ${s.ballastLSMF} + ${s.ballastMGO} MT/day</span><span>Port work: ${s.workLSMF} + ${s.workMGO} MT/day</span><span>Port idle: ${s.idleLSMF} + ${s.idleMGO} MT/day</span></div><div class="actions" style="margin-top:12px"><button class="small" onclick="editShip(${s.id})">Edit</button><button class="small danger" onclick="deleteShip(${s.id})">Delete</button></div></div>`).join("")}
+function editShip(id){let s=ships.find(x=>x.id===id);let name=prompt("Vessel profile name",s?.name||"");if(name===null)return;let fields=[["DWT","dwt"],["Cargo intake MT","capacity"],["Laden LSMF-180 MT/day","ladenLSMF"],["Laden MGO MT/day","ladenMGO"],["Ballast LSMF-180 MT/day","ballastLSMF"],["Ballast MGO MT/day","ballastMGO"],["Port working LSMF-180 MT/day","workLSMF"],["Port working MGO MT/day","workMGO"],["Port idle LSMF-180 MT/day","idleLSMF"],["Port idle MGO MT/day","idleMGO"],["Speed knots","speed"]];let v={name};for(let [label,k] of fields){let a=prompt(label,s?String(s[k]):"0");if(a===null)return;v[k]=Number(a);if(!Number.isFinite(v[k])||v[k]<0){alert("Please enter a valid non-negative number.");return}}if(s)Object.assign(s,v);else ships.push({id:Date.now(),...v});save();renderAll()}
+function deleteShip(id){if(!confirm("Delete this vessel profile?"))return;ships=ships.filter(s=>s.id!==id);save();renderAll()}
+
+const CPC_INTL_XML="https://vipmbr.cpc.com.tw/CPCSTN/ListPriceWebService.asmx/getCPCMarineFuelListPrice_International_XML?";
+const CPC_INTL_JSON="https://vipmbr.cpc.com.tw/CPCSTN/ListPriceWebService.asmx/getCPCMarineFuelListPrice_International_JSON?";
+function setBunkerStatus(msg,kind=""){const el=$("bunkerStatus");el.textContent=msg;el.className="priceStatus "+kind;}
+function flattenRows(obj,out=[]){if(obj&&typeof obj==="object"){if(Array.isArray(obj)){obj.forEach(x=>flattenRows(x,out));}else{const keys=Object.keys(obj),text=keys.map(k=>`${k}: ${obj[k]}`).join(" | ");if(keys.some(k=>/spot|grade|fuel|port|delivery|code/i.test(k)))out.push(obj);Object.values(obj).forEach(v=>{if(v&&typeof v==="object")flattenRows(v,out);});}}return out;}
+function priceFromJson(data,port){const rows=flattenRows(data);let mgo=null,lsmf=null,eff="";for(const row of rows){const values=Object.values(row).map(v=>String(v??"")).join(" "),portVal=Object.entries(row).find(([k,v])=>/port|delivery/i.test(k)&&String(v).toLowerCase().includes(port.toLowerCase()))?.[1]||values,grade=Object.entries(row).find(([k,v])=>/grade|fuel|name/i.test(k))?.[1]||values,spot=Object.entries(row).find(([k,v])=>/spot|price/i.test(k))?.[1];if(spot==null)continue;const val=parseFloat(String(spot).replace(/[^0-9.]/g,""));if(!Number.isFinite(val))continue;if(String(portVal).toLowerCase().includes(port.toLowerCase())||port==="Hualien, Suao"&&/hualien|suao/i.test(values)){if(/marine gas oil|mgo/i.test(String(grade))||/marine gas oil/i.test(values))mgo=val;if(/mf-180|low sulfur marine residual/i.test(String(grade))||/mf-180/i.test(values))lsmf=val;}const date=Object.entries(row).find(([k])=>/effective|date/i.test(k))?.[1];if(date)eff=String(date);}if(mgo&&lsmf)return {mgo,lsmf,date:eff||"CPC API"};return null;}
+function priceFromXml(text,port){const doc=new DOMParser().parseFromString(text,"text/xml");const rows=[...doc.querySelectorAll("*")].filter(el=>el.children.length>0&&[...el.children].some(ch=>/spot|price/i.test(ch.localName||ch.tagName)));let mgo=null,lsmf=null,eff="";for(const row of rows){const fields={};[...row.children].forEach(ch=>fields[ch.localName||ch.tagName]=ch.textContent.trim());const vals=Object.values(fields).join(" "),portValue=fields.Port||fields.PlaceOfDelivery||fields.DeliveryPort||"",grade=fields.GradeOfFuel||fields.FuelName||fields.Name||vals,spot=fields.Spot||fields.Price||fields.SpotPrice||fields.ReferencePrice;const portHit=port==="Hualien, Suao"?/hualien|suao/i.test(vals):String(portValue||vals).toLowerCase().includes(port.toLowerCase());if(!portHit||spot==null)continue;const val=parseFloat(String(spot).replace(/[^0-9.]/g,""));if(!Number.isFinite(val))continue;if(/marine gas oil|mgo/i.test(String(grade)))mgo=val;if(/mf-180|low sulfur marine residual/i.test(String(grade)))lsmf=val;eff=fields.EffectiveDate||fields.PriceDate||fields.Date||eff;}if(mgo&&lsmf)return {mgo,lsmf,date:eff||"CPC official feed"};return null;}
+async function fetchCpcPrices(){const port=$("bunkerPort").value;setBunkerStatus("Fetching CPC international marine bunker prices…");try{const response=await fetch(`/.netlify/functions/cpc-prices?port=${encodeURIComponent(port)}`,{cache:"no-store"});if(!response.ok)throw new Error("CPC proxy unavailable");const payload=await response.json();let result=null;if(payload.json)result=priceFromJson(payload.json,port);if(!result&&payload.xml)result=priceFromXml(payload.xml,port);if(!result)throw new Error("CPC feed not parsed");$("lsmfPrice").value=result.lsmf;$("mgoPrice").value=result.mgo;calculate();setBunkerStatus(`CPC price update · ${port} · LSMF-180 $${result.lsmf}/MT · MGO $${result.mgo}/MT${result.date?" · "+result.date:""}`,"ok");}catch(err){setBunkerStatus("CPC auto-fetch unavailable. Prices remain unchanged; use the official CPC table and enter prices manually.","err");}}
+
+function renderAll(){renderSelect();renderFleet();calculate()}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));$("calcView").classList.toggle("hidden",b.dataset.tab!=="calc");$("fleetView").classList.toggle("hidden",b.dataset.tab!=="fleet")});
+$("calculateBtn").onclick=calculate;$("compareBtn").onclick=compare;$("fetchBunkerBtn").onclick=fetchCpcPrices;$("shipSelect").onchange=()=>{renderHint();calculate()};$("addShip").onclick=()=>editShip(null);
+$("resetBtn").onclick=()=>{Object.entries({cargo:50000,lsmfPrice:400,mgoPrice:700,hire:13000,ladenDays:15,ballastDays:10,workDays:5,idleDays:3,loadingPortCost:25000,dischargingPortCost:25000,otherCost:0,commission:2.5,extraCost:0}).forEach(([k,v])=>$(k).value=v);calculate()};
+$("exportBtn").onclick=()=>{let blob=new Blob([JSON.stringify(ships,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="broker-vessel-database.json";a.click();URL.revokeObjectURL(a.href)};
+$("importBtn").onclick=()=>$("importFile").click();$("importFile").onchange=async e=>{try{let file=e.target.files?.[0];if(!file)return;let data=JSON.parse(await file.text());ships=migrateShips(data);save();renderAll();alert(`Imported ${ships.length} vessel profiles.`);}catch(err){console.error("Vessel database import error:",err);alert("Import failed. Please select a valid vessel database JSON file.");}e.target.value="";};
+["cargo","lsmfPrice","mgoPrice","hire","ladenDays","ballastDays","workDays","idleDays","loadingPortCost","dischargingPortCost","otherCost","commission","extraCost"].forEach(id=>$(id).addEventListener("input",calculate));
+renderAll();
+fetchCpcPrices();
+</script>
+</body></html>
