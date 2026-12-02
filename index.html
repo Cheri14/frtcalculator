@@ -24,6 +24,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;
 .hidden{display:none!important}.sectionHead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.sectionHead h2{margin:0}
 .shiplist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.ship{border:1px solid var(--line);border-radius:11px;padding:13px}.ship strong{font-size:15px}.ship .sub{color:var(--muted);font-size:12px;margin:4px 0 10px}.ship .spec{font-size:12px;color:#465366;display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .actions{display:flex;gap:7px;flex-wrap:wrap}.priceStatus{font-size:12px;color:var(--muted);margin-top:6px}.priceStatus.ok{color:var(--green)}.priceStatus.err{color:var(--red)}.pill{font-size:11px;background:#eef2f7;border-radius:20px;padding:3px 8px;color:#526174}
+.compareInputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin:12px 0}.compareInput{display:flex;gap:6px;align-items:center}.compareInput input{flex:1;min-width:0}.compareInput button{flex:0 0 auto}.compareBase{background:#eaf0ff;font-weight:700}
 @media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics{grid-template-columns:repeat(2,1fr)}.shiplist{grid-template-columns:1fr}main{margin-top:14px}.metric strong{font-size:19px}}
 @media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.panel{padding:13px}.metrics{gap:7px}}
 </style>
@@ -70,8 +71,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;
 </div>
 <div class="panel">
  <div class="sectionHead"><h2>3. Hire / TCE Sensitivity (Selected Vessel)</h2><button class="primary" id="compareBtn">Update Hire Comparison</button></div>
+ <div class="row" style="justify-content:space-between"><div><b>Custom TCE Levels</b><div class="hint">輸入想比較的每日 TCE；基準值使用上方 Target Hire / TCE 欄位。</div></div><button id="addCompareRateBtn" type="button">＋ Add TCE Level</button></div>
+ <div id="compareInputs" class="compareInputs"></div>
  <div style="overflow:auto"><table><thead><tr><th>Hire / TCE (USD/day)</th><th>Required Freight (USD/MT)</th><th>Δ vs Current Hire (USD/MT)</th><th>Total Voyage Revenue (USD)</th></tr></thead><tbody id="compareBody"></tbody></table></div>
- <div class="hint">固定目前選定船舶、油耗、航行天數、油價、港口費及貨量，只改變 Daily Hire。Δ Freight 為相較上方目前 Hire 欄位的每噸運價差。佣金會納入計算。</div>
+ <div class="hint">固定目前選定船舶、油耗、航行天數、油價、港口費及貨量，只改變 Daily Hire。基準列為目前輸入的 TCE；其他列為你自行設定的比較級距。Δ Freight 為相較基準每噸運價的差額，佣金會納入計算。</div>
 </div>
 </section>
 <section id="fleetView" class="hidden">
@@ -110,6 +113,7 @@ function migrateShips(data){
 const BUILT_IN_SHIPS = [{"id":1,"name":"Handysize / 24K Geared ","dwt":24377,"capacity":22000,"laden":18,"ballast":17,"work":3,"idle":2,"speed":12.5,"ladenLSMF":16.3,"ladenMGO":0.1,"ballastLSMF":16,"ballastMGO":0.1,"workLSMF":4.1,"workMGO":0.1,"idleLSMF":2.9,"idleMGO":0.1},{"id":2,"name":"Handymax / 38K","dwt":38000,"capacity":36000,"laden":20,"ballast":19,"work":4,"idle":2.5,"speed":12.5,"ladenLSMF":20.0,"ladenMGO":0,"ballastLSMF":19.0,"ballastMGO":0,"workLSMF":4.0,"workMGO":0,"idleLSMF":2.5,"idleMGO":0},{"id":3,"name":"Supramax / 58K","dwt":58000,"capacity":55000,"laden":28,"ballast":26,"work":5,"idle":3,"speed":12.5,"ladenLSMF":28.0,"ladenMGO":0,"ballastLSMF":26.0,"ballastMGO":0,"workLSMF":5.0,"workMGO":0,"idleLSMF":3.0,"idleMGO":0},{"id":4,"name":"Ultramax / 64K","dwt":64000,"capacity":61000,"laden":29,"ballast":27,"work":5,"idle":3,"speed":12.5,"ladenLSMF":29.0,"ladenMGO":0,"ballastLSMF":27.0,"ballastMGO":0,"workLSMF":5.0,"workMGO":0,"idleLSMF":3.0,"idleMGO":0},{"id":5,"name":"Panamax / 75K","dwt":75000,"capacity":73000,"laden":30,"ballast":28,"work":5.5,"idle":3,"speed":12,"ladenLSMF":30.0,"ladenMGO":0,"ballastLSMF":28.0,"ballastMGO":0,"workLSMF":5.5,"workMGO":0,"idleLSMF":3.0,"idleMGO":0},{"id":6,"name":"Kamsarmax / 82K","dwt":82000,"capacity":80000,"laden":32,"ballast":30,"work":6,"idle":3,"speed":12,"ladenLSMF":32.0,"ladenMGO":0,"ballastLSMF":30.0,"ballastMGO":0,"workLSMF":6.0,"workMGO":0,"idleLSMF":3.0,"idleMGO":0},{"id":7,"name":"Capesize / 180K","dwt":180000,"capacity":175000,"laden":48,"ballast":45,"work":7,"idle":4,"speed":12,"ladenLSMF":48.0,"ladenMGO":0,"ballastLSMF":45.0,"ballastMGO":0,"workLSMF":7.0,"workMGO":0,"idleLSMF":4.0,"idleMGO":0},{"id":1795079607163,"name":"14K Gearless ","dwt":14700,"capacity":13500,"ladenLSMF":8.5,"ladenMGO":0.7,"ballastLSMF":8.5,"ballastMGO":0.7,"workLSMF":0,"workMGO":0.7,"idleLSMF":0,"idleMGO":0.5,"speed":10},{"id":1795485610133,"name":"8K Geared ","dwt":8572,"capacity":8000,"ladenLSMF":11,"ladenMGO":1,"ballastLSMF":11,"ballastMGO":1,"workLSMF":0,"workMGO":2,"idleLSMF":0,"idleMGO":1,"speed":10.5},{"id":1795487600978,"name":"6K Gearless","dwt":6600,"capacity":6200,"ladenLSMF":7,"ladenMGO":0.5,"ballastLSMF":7,"ballastMGO":0.5,"workLSMF":0,"workMGO":0,"idleLSMF":0,"idleMGO":1.2,"speed":10}];
 let ships=(()=>{try{const saved=JSON.parse(localStorage.getItem("brokerShips")||"null");return Array.isArray(saved)?migrateShips(saved):migrateShips(BUILT_IN_SHIPS);}catch{return migrateShips(BUILT_IN_SHIPS);}})();
 let editing=null;
+let compareRates=[];
 const $=id=>document.getElementById(id), num=id=>Math.max(0,Number($(id).value)||0), money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(n), dec=n=>Number(n).toLocaleString("en-US",{maximumFractionDigits:1});
 function save(){localStorage.setItem("brokerShips",JSON.stringify(ships))}
 function selected(){return ships.find(s=>s.id===Number($("shipSelect").value))||ships[0]}
@@ -137,7 +141,20 @@ function calculate(){
  $("breakdown").innerHTML=rows.map(x=>`<tr><td>${x[0]}</td><td>${money(x[1])}</td></tr>`).join("");
  compare();
 }
-function compare(){const s=selected();if(!s)return;const baseHire=num("hire"),rates=[11000,12000,13000,14000,15000],body=$("compareBody"),baseFreight=calc(s,baseHire).freight;body.innerHTML=rates.map(rate=>{const r=calc(s,rate),delta=r.freight-baseFreight;return `<tr${rate===baseHire?' style="background:#eaf0ff;font-weight:700"':''}><td>${money(rate)}</td><td><b>${r.cargo?r.freight.toFixed(2):"—"}</b></td><td>${delta>=0?"+":""}${delta.toFixed(2)}</td><td>${money(r.gross)}</td></tr>`}).join("")}
+function renderCompareInputs(){
+ const wrap=$("compareInputs");
+ wrap.innerHTML=compareRates.map((rate,i)=>`<div class="compareInput"><input type="number" min="0" step="100" inputmode="decimal" aria-label="Comparison TCE ${i+1}" placeholder="TCE USD/day" value="${rate===null?"":esc(rate)}" data-compare-index="${i}"><button type="button" class="small danger" aria-label="Remove TCE level ${i+1}" onclick="removeCompareRate(${i})">✕</button></div>`).join("");
+ wrap.querySelectorAll("input[data-compare-index]").forEach(input=>input.addEventListener("input",()=>{const i=Number(input.dataset.compareIndex);compareRates[i]=input.value.trim()===""?null:Number(input.value);compare();}));
+}
+function removeCompareRate(index){compareRates.splice(index,1);renderCompareInputs();compare();}
+function addCompareRate(){compareRates.push(null);renderCompareInputs();const inputs=$("compareInputs").querySelectorAll("input");if(inputs.length)inputs[inputs.length-1].focus();}
+function compare(){
+ const s=selected();if(!s)return;
+ const baseHire=num("hire"),body=$("compareBody"),baseFreight=calc(s,baseHire).freight;
+ const rates=compareRates.filter(v=>v!==null&&v!=="").map(Number).filter(v=>Number.isFinite(v)&&v>=0);
+ const rows=[{rate:baseHire,isBase:true},...rates.map(rate=>({rate,isBase:false}))];
+ body.innerHTML=rows.map(({rate,isBase})=>{const r=calc(s,rate),delta=r.freight-baseFreight;return `<tr${isBase?' class="compareBase"':''}><td>${money(rate)}${isBase?' (Current / Base)':''}</td><td><b>${r.cargo?r.freight.toFixed(2):"—"}</b></td><td>${delta>=0?"+":""}${delta.toFixed(2)}</td><td>${money(r.gross)}</td></tr>`}).join("");
+}
 function esc(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function renderFleet(){$("shipList").innerHTML=ships.map(s=>`<div class="ship"><div class="sectionHead"><strong>${esc(s.name)}</strong><span class="pill">${s.dwt.toLocaleString()} DWT</span></div><div class="sub">Cargo intake ${s.capacity.toLocaleString()} MT · Speed ${s.speed} kn</div><div class="spec"><span>Laden: ${s.ladenLSMF} + ${s.ladenMGO} MT/day</span><span>Ballast: ${s.ballastLSMF} + ${s.ballastMGO} MT/day</span><span>Port work: ${s.workLSMF} + ${s.workMGO} MT/day</span><span>Port idle: ${s.idleLSMF} + ${s.idleMGO} MT/day</span></div><div class="actions" style="margin-top:12px"><button class="small" onclick="editShip(${s.id})">Edit</button><button class="small danger" onclick="deleteShip(${s.id})">Delete</button></div></div>`).join("")}
 function editShip(id){let s=ships.find(x=>x.id===id);let name=prompt("Vessel profile name",s?.name||"");if(name===null)return;let fields=[["DWT","dwt"],["Cargo intake MT","capacity"],["Laden LSMF-180 MT/day","ladenLSMF"],["Laden MGO MT/day","ladenMGO"],["Ballast LSMF-180 MT/day","ballastLSMF"],["Ballast MGO MT/day","ballastMGO"],["Port working LSMF-180 MT/day","workLSMF"],["Port working MGO MT/day","workMGO"],["Port idle LSMF-180 MT/day","idleLSMF"],["Port idle MGO MT/day","idleMGO"],["Speed knots","speed"]];let v={name};for(let [label,k] of fields){let a=prompt(label,s?String(s[k]):"0");if(a===null)return;v[k]=Number(a);if(!Number.isFinite(v[k])||v[k]<0){alert("Please enter a valid non-negative number.");return}}if(s)Object.assign(s,v);else ships.push({id:Date.now(),...v});save();renderAll()}
@@ -153,11 +170,12 @@ async function fetchCpcPrices(){const port=$("bunkerPort").value;setBunkerStatus
 
 function renderAll(){renderSelect();renderFleet();calculate()}
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));$("calcView").classList.toggle("hidden",b.dataset.tab!=="calc");$("fleetView").classList.toggle("hidden",b.dataset.tab!=="fleet")});
-$("calculateBtn").onclick=calculate;$("compareBtn").onclick=compare;$("fetchBunkerBtn").onclick=fetchCpcPrices;$("shipSelect").onchange=()=>{renderHint();calculate()};$("addShip").onclick=()=>editShip(null);
+$("calculateBtn").onclick=calculate;$("compareBtn").onclick=compare;$("addCompareRateBtn").onclick=addCompareRate;$("fetchBunkerBtn").onclick=fetchCpcPrices;$("shipSelect").onchange=()=>{renderHint();calculate()};$("addShip").onclick=()=>editShip(null);
 $("resetBtn").onclick=()=>{Object.entries({cargo:50000,lsmfPrice:400,mgoPrice:700,hire:13000,ladenDays:15,ballastDays:10,workDays:5,idleDays:3,loadingPortCost:25000,dischargingPortCost:25000,otherCost:0,commission:2.5,extraCost:0}).forEach(([k,v])=>$(k).value=v);calculate()};
 $("exportBtn").onclick=()=>{let blob=new Blob([JSON.stringify(ships,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="broker-vessel-database.json";a.click();URL.revokeObjectURL(a.href)};
 $("importBtn").onclick=()=>$("importFile").click();$("importFile").onchange=async e=>{try{let file=e.target.files?.[0];if(!file)return;let data=JSON.parse(await file.text());ships=migrateShips(data);save();renderAll();alert(`Imported ${ships.length} vessel profiles.`);}catch(err){console.error("Vessel database import error:",err);alert("Import failed. Please select a valid vessel database JSON file.");}e.target.value="";};
 ["cargo","lsmfPrice","mgoPrice","hire","ladenDays","ballastDays","workDays","idleDays","loadingPortCost","dischargingPortCost","otherCost","commission","extraCost"].forEach(id=>$(id).addEventListener("input",calculate));
+renderCompareInputs();
 renderAll();
 fetchCpcPrices();
 </script>
